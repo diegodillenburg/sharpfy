@@ -59,9 +59,9 @@ Sharpfy.Report();
 
 ## Compilation
 
-Each exercise compiles independently via `/tmp/sharpfy/` temp project:
+Each exercise compiles independently via `.build/` temp project:
 ```
-dotnet run --project /tmp/sharpfy/sharpfy.csproj
+dotnet run --project .build/sharpfy.csproj
 ```
 
 Files copied: `include/Sharpfy.cs` + exercise's `Solution.cs` + `Test.cs`.

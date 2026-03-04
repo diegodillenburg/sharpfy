@@ -1,4 +1,4 @@
-BUILD  = /tmp/sharpfy
+BUILD  = $(shell pwd)/.build
 ROOT   = $(shell pwd)
 CSPROJ = $(BUILD)/sharpfy.csproj
 
@@ -41,8 +41,19 @@ test-all: $(CSPROJ)
 	echo ""; \
 	echo "$$pass passed, $$fail failed, $$skip not started"
 
+# Build for debugging: make debug-build P=01
+debug-build: $(CSPROJ)
+	@if [ -z "$(P)" ]; then echo "Usage: make debug-build P=01"; exit 1; fi
+	@dir=$$(find exercises -maxdepth 1 -name "$(P)_*" -type d 2>/dev/null | head -1); \
+	if [ -z "$$dir" ]; then echo "Exercise $(P) not found"; exit 1; fi; \
+	echo "\033[1m$$dir (debug)\033[0m"; \
+	rm -f $(BUILD)/*.cs; \
+	cp $(ROOT)/include/Sharpfy.cs "$$dir/Solution.cs" "$$dir/Test.cs" $(BUILD)/; \
+	dotnet build $(CSPROJ) -c Debug -nologo -v q 2>&1; \
+	echo "$(BUILD)/bin/Debug/net9.0/sharpfy.dll"
+
 # Clean build artifacts
 clean:
-	rm -rf $(BUILD)
+	rm -rf .build
 
-.PHONY: test test-all clean
+.PHONY: test test-all debug-build clean

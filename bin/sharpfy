@@ -88,6 +88,11 @@ module Sharpfy
     )
   end
 
+  def debug(num)
+    padded = num.to_s.rjust(2, "0")
+    system("make", "debug-build", "P=#{padded}", chdir: ROOT)
+  end
+
   def find_exercise(num)
     padded = num.to_s.rjust(2, "0")
     Dir.glob(File.join(EXERCISES_DIR, "#{padded}_*")).first
@@ -103,6 +108,7 @@ module Sharpfy
         open <num>    Open exercise in Neovim (3-pane layout)
         list          List all exercises
         status        Run all tests, show progress
+        debug <num>   Build for debugging (use with nvim-dap)
         hint <num>    Show hints for an exercise
     USAGE
   end
@@ -117,6 +123,7 @@ when "test"   then abort("Usage: sharpfy test <num>") unless arg; Sharpfy.test(a
 when "open"   then abort("Usage: sharpfy open <num>") unless arg; Sharpfy.open(arg)
 when "list"   then Sharpfy.list
 when "status" then Sharpfy.status
+when "debug"  then abort("Usage: sharpfy debug <num>") unless arg; Sharpfy.debug(arg)
 when "hint"   then abort("Usage: sharpfy hint <num>") unless arg; Sharpfy.hint(arg)
 else Sharpfy.usage
 end

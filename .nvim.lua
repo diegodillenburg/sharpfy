@@ -65,6 +65,73 @@ local function show_hint()
   vim.notify(output, vim.log.levels.INFO)
 end
 
+local function build_exercise()
+  local num = get_exercise_num()
+  if not num then
+    error("Not in a sharpfy exercise directory (path: " .. vim.fn.expand("%:p") .. ")")
+  end
+
+  local root = get_project_root()
+  local padded = string.format("%02d", tonumber(num))
+  local dirs = vim.fn.glob(root .. "/exercises/" .. padded .. "_*", false, true)
+  if #dirs == 0 then
+    error("Exercise " .. num .. " not found")
+  end
+  local exercise_dir = dirs[1]
+  local build_dir = root .. "/.build"
+
+  vim.fn.mkdir(build_dir, "p")
+  local csproj = build_dir .. "/sharpfy.csproj"
+
+  -- Generate csproj that references source files at their real paths
+  -- so the PDB records the actual file locations for debugger breakpoints
+  local csproj_content = string.format([[<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="%s/include/Sharpfy.cs" />
+    <Compile Include="%s/Solution.cs" />
+    <Compile Include="%s/Test.cs" />
+  </ItemGroup>
+</Project>]], root, exercise_dir, exercise_dir)
+  vim.fn.writefile(vim.split(csproj_content, "\n"), csproj)
+
+  local build_output = vim.fn.system("dotnet build " .. csproj .. " -c Debug -nologo -v q 2>&1")
+  local dll = build_dir .. "/bin/Debug/net9.0/sharpfy.dll"
+  if vim.fn.filereadable(dll) ~= 1 then
+    error("Build failed:\n" .. build_output)
+  end
+
+  return dll, num, exercise_dir
+end
+
+local function debug_exercise()
+  local ok, err = pcall(function()
+    local dll, num = build_exercise()
+    local root = get_project_root()
+    vim.notify("Launching debugger for exercise " .. num, vim.log.levels.INFO)
+
+    local dap = require("dap")
+    dap.run({
+      type = "coreclr",
+      name = "sharpfy exercise " .. num,
+      request = "launch",
+      program = dll,
+      cwd = root .. "/.build",
+      stopAtEntry = true,
+    })
+  end)
+
+  if not ok then
+    vim.notify("Debug error: " .. tostring(err), vim.log.levels.ERROR)
+  end
+end
+
 local function open_exercise(num)
   if not num then
     vim.ui.input({ prompt = "Exercise number: " }, function(input)
@@ -119,6 +186,27 @@ vim.keymap.set("n", "<leader>spt", run_test, { desc = "Run tests", buffer = fals
 vim.keymap.set("n", "<leader>spr", reset_exercise, { desc = "Reset to template", buffer = false })
 vim.keymap.set("n", "<leader>spp", show_problem, { desc = "Read problem", buffer = false })
 vim.keymap.set("n", "<leader>sph", show_hint, { desc = "Show hint", buffer = false })
+vim.keymap.set("n", "<leader>spd", debug_exercise, { desc = "Debug exercise", buffer = false })
+
+-- Register DAP configuration so <leader>dc (dap.continue) works for .cs files
+local dap_ok, dap = pcall(require, "dap")
+if dap_ok then
+  dap.configurations.cs = {
+    {
+      type = "coreclr",
+      name = "sharpfy exercise",
+      request = "launch",
+      program = function()
+        local dll = build_exercise()
+        return dll
+      end,
+      cwd = function()
+        return get_project_root() .. "/.build"
+      end,
+      stopAtEntry = true,
+    },
+  }
+end
 
 local ok, wk = pcall(require, "which-key")
 if ok then
@@ -129,5 +217,6 @@ if ok then
     { "<leader>spr", reset_exercise, desc = "Reset to template" },
     { "<leader>spp", show_problem, desc = "Read problem" },
     { "<leader>sph", show_hint, desc = "Show hint" },
+    { "<leader>spd", debug_exercise, desc = "Debug exercise" },
   })
 end
