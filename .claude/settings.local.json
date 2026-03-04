@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:rustlings.rust-lang.org)",
+      "Bash(wc:*)",
+      "Bash(bin/sharpfy start:*)",
+      "Bash(bin/sharpfy test:*)"
+    ]
+  }
+}

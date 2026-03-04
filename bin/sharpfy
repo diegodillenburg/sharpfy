@@ -1,0 +1,122 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+
+ROOT = File.expand_path("..", __dir__)
+EXERCISES_DIR = File.join(ROOT, "exercises")
+
+module Sharpfy
+  module_function
+
+  def start(num)
+    dir = find_exercise(num)
+    abort "Exercise #{num} not found" unless dir
+
+    template = File.join(dir, "Template.cs")
+    solution = File.join(dir, "Solution.cs")
+    abort "No template for exercise #{num}" unless File.exist?(template)
+
+    FileUtils.cp(template, solution)
+    puts "Reset #{File.basename(dir)}/Solution.cs"
+    puts solution
+  end
+
+  def test(num)
+    padded = num.to_s.rjust(2, "0")
+    system("make", "test", "P=#{padded}", chdir: ROOT)
+  end
+
+  def list
+    dirs = Dir.glob(File.join(EXERCISES_DIR, "*")).select { |d| File.directory?(d) }.sort
+
+    dirs.each do |dir|
+      name = File.basename(dir)
+      solution = File.join(dir, "Solution.cs")
+      template = File.join(dir, "Template.cs")
+
+      status = if !File.exist?(solution)
+                 "\033[33m○\033[0m" # not started
+               elsif FileUtils.compare_file(solution, template)
+                 "\033[33m○\033[0m" # untouched
+               else
+                 "\033[36m~\033[0m" # in progress
+               end
+
+      puts "  #{status} #{name}"
+    end
+  end
+
+  def status
+    system("make", "test-all", chdir: ROOT)
+  end
+
+  def hint(num)
+    dir = find_exercise(num)
+    abort "Exercise #{num} not found" unless dir
+
+    problem = File.join(dir, "problem.md")
+    abort "No problem.md for exercise #{num}" unless File.exist?(problem)
+
+    content = File.read(problem)
+    hints_section = content[/## Hints\n\n(.*?)(\n## |\z)/m, 1]
+
+    if hints_section
+      puts "\033[33m💡 Hints for #{File.basename(dir)}:\033[0m"
+      puts hints_section.strip
+    else
+      puts "No hints available for exercise #{num}"
+    end
+  end
+
+  def open(num)
+    dir = find_exercise(num)
+    abort "Exercise #{num} not found" unless dir
+
+    problem  = File.join(dir, "problem.md")
+    solution = File.join(dir, "Solution.cs")
+    test     = File.join(dir, "Test.cs")
+
+    exec(
+      "nvim",
+      "-c", "set splitright splitbelow",
+      "-c", "edit #{problem}",
+      "-c", "vsplit #{solution}",
+      "-c", "wincmd h",
+      "-c", "split #{test}",
+      "-c", "wincmd l"
+    )
+  end
+
+  def find_exercise(num)
+    padded = num.to_s.rjust(2, "0")
+    Dir.glob(File.join(EXERCISES_DIR, "#{padded}_*")).first
+  end
+
+  def usage
+    puts <<~USAGE
+      sharpfy — C# learning exercises
+
+      Commands:
+        start <num>   Reset exercise to fresh template
+        test <num>    Compile and run tests
+        open <num>    Open exercise in Neovim (3-pane layout)
+        list          List all exercises
+        status        Run all tests, show progress
+        hint <num>    Show hints for an exercise
+    USAGE
+  end
+end
+
+command = ARGV[0]
+arg = ARGV[1]
+
+case command
+when "start"  then abort("Usage: sharpfy start <num>") unless arg; Sharpfy.start(arg)
+when "test"   then abort("Usage: sharpfy test <num>") unless arg; Sharpfy.test(arg)
+when "open"   then abort("Usage: sharpfy open <num>") unless arg; Sharpfy.open(arg)
+when "list"   then Sharpfy.list
+when "status" then Sharpfy.status
+when "hint"   then abort("Usage: sharpfy hint <num>") unless arg; Sharpfy.hint(arg)
+else Sharpfy.usage
+end

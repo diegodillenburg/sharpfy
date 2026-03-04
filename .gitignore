@@ -1,0 +1,11 @@
+/tmp/
+*.exe
+*.dll
+*.pdb
+bin/Debug/
+bin/Release/
+obj/
+.vs/
+*.user
+*.suo
+.DS_Store
